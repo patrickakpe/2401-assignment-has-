@@ -5,7 +5,10 @@ CFLAGS = -std=c17 -Wall -Wextra -pthread -g
 
 # Every object file except main.o. Add one for each .c file you write
 # (not tester.c or test_bldg.c, which have their own main()).
-OBJS   = tools.o
+OBJS   = tools.o \
+         trail.o \
+         van.o \
+         hunter.o
 
 # Every header file. Add any that you write.
 HEADERS = defs.h tools.h common.h
