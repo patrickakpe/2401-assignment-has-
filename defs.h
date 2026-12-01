@@ -10,6 +10,10 @@
 #define BLDG_MAGIC            "BLDG"
 #define BLDG_MAGIC_LEN        4
 #define HUNTERS_START_CAPACITY 4 // the hunter array starts this big and doubles when full
+#define GHOST_MAX_TURNS       200 // the ghost's turn budget: it leaves at dawn after this many turns
+
+/* What the ghost does on a turn. GHOST_ACTION_COUNT is how many actions there are. */
+enum GhostAction { GHOST_IDLE, GHOST_HAUNT, GHOST_MOVE, GHOST_ACTION_COUNT };
 
 /* ---- File records (match the file byte for byte, no padding) ---- */
 
@@ -41,6 +45,8 @@ struct Room {
     int          connection_count;
     struct Van*  van;                                // the building's van in the entry, NULL elsewhere
     int          hunter_count;                       // hunters currently in this room
+    bool         has_ghost;                          // true while the ghost is in this room
+    EvidenceByte evidence;                           // evidence the ghost has left here
 };
 
 struct Hunter {
@@ -55,6 +61,14 @@ struct Building {
     struct Hunter** hunters;               // growable array of pointers, in crew order
     int             hunter_count;
     int             hunter_capacity;
+};
+
+struct Ghost {
+    enum GhostType  type;       // which ghost it is (its three evidence bits)
+    struct Room*    room;       // the room it's in; it never stores the building
+    int             turns_left; // turns until dawn
+    bool            exited;     // true once it has left the building
+    struct Recorder recorder;   // its own recording, rec-g0.bin
 };
 
 /* ---- Building functions (building.c) ---- */
@@ -76,5 +90,19 @@ int  hunter_create(struct Hunter** hunter, const char* name);
 
 /* Adds a hunter to the building's array, growing it if full; returns C_OK or C_ERR_ALLOC. */
 int  hunters_append(struct Building* building, struct Hunter* hunter);
+
+/* ---- Ghost functions (ghost.c) ---- */
+
+/* Picks the ghost's type and a random starting room other than the entry, and records REC_INIT; returns C_OK or C_ERR_IO. */
+int  ghost_place(struct Ghost* ghost, struct Building* building);
+
+/* Takes one ghost turn: exits at dawn, otherwise idles, haunts or moves, then ends the turn. */
+void ghost_turn(struct Ghost* ghost);
+
+/* Leaves one of the ghost's own evidence types in its room and records REC_HAUNT. */
+void ghost_haunt(struct Ghost* ghost);
+
+/* Moves the ghost to a random connected room, unless a hunter is in its room. */
+void ghost_move(struct Ghost* ghost);
 
 #endif

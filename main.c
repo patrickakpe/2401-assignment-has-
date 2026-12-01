@@ -1,5 +1,6 @@
-/* main.c: runs the drill. For now it loads the building and the crew,
- * prints them, and cleans up. The ghost, hunters' turns and threads come later. */
+/* main.c: runs the drill. It loads the building and the crew, places the ghost,
+ * runs rounds until the ghost has left, prints the results, and cleans up.
+ * The hunters' turns and threads come later. */
 #include <stdio.h>
 
 #include "defs.h"
@@ -23,13 +24,24 @@ int main(int argc, char* argv[])
         return 1;
     }
 
-    building_print(&building);
-    printf("Crew: %d hunters\n", building.hunter_count);
-    for (int i = 0; i < building.hunter_count; i++) {
-        printf("  [%d] %s\n", i, building.hunters[i]->name);
+    struct Ghost ghost;
+    result = ghost_place(&ghost, &building);
+    if (result != C_OK) {
+        printf("Could not place the ghost: %s\n", c_strerror(result));
+        building_cleanup(&building);
+        return 1;
     }
 
-    // TODO: place the ghost, run the drill, and print the results.
+    // Each round: the ghost takes a turn, then each hunter in crew order.
+    // TODO (hunters): add each hunter's turn, and keep going until everyone has left.
+    while (!ghost.exited) {
+        ghost_turn(&ghost);
+    }
+
+    recorder_close(&ghost.recorder);
+
+    // TODO (hunters): print each hunter's exit reason and what the case board identifies.
+    printf("The ghost was a %s\n", ghost_to_string(ghost.type));
 
     building_cleanup(&building);
     return 0;

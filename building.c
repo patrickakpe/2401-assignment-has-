@@ -57,6 +57,8 @@ int building_load(struct Building* building, const char* path)
         room->connection_count = 0;
         room->van = NULL;
         room->hunter_count = 0;
+        room->has_ghost = false;
+        room->evidence = EV_NONE;
         connection_bits[i] = record.connections;
     }
     fclose(file);
