@@ -190,7 +190,7 @@ static void hunter_step(struct Hunter* hunter)
 
 void hunter_turn(struct Hunter* hunter)
 {
-    if (hunter->done)
+    if (hunter_is_done(hunter))
         return;
 
     if (room_has_ghost(hunter->room))
@@ -225,7 +225,7 @@ bool hunter_is_done(const struct Hunter* hunter)
 void* hunter_thread(void* arg)
 {
     struct Hunter* hunter = arg;
-    while (!hunter->done)
+    while (!hunter_is_done(hunter))
         hunter_turn(hunter);
     return NULL;
 }

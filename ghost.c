@@ -1,4 +1,4 @@
-Get-Content ghost.c/* ghost.c: the ghost. It starts in a random room, then on each turn it idles,
+/* ghost.c: the ghost. It starts in a random room, then on each turn it idles,
  * haunts its room with its own evidence, or moves to a connected room, until dawn. */
 #include <stdio.h>
 
@@ -12,8 +12,8 @@ Get-Content ghost.c/* ghost.c: the ghost. It starts in a random room, then on ea
     out ghost:    the ghost to set up
     in  building: the loaded building
     Returns:
-        - C_OK on success
-        - C_ERR_IO if the recording file can't be opened
+- C_OK on success
+- C_ERR_IO if the recording file can't be opened
 */
 int ghost_place(struct Ghost* ghost, struct Building* building)
 {
@@ -26,21 +26,22 @@ int ghost_place(struct Ghost* ghost, struct Building* building)
 
     // Pick a random room, trying again while it's the entry.
     // A building with one room only has the entry, so stop trying then.
-    int room_index = tools_rand_int(0, building->room_count);
-    while (room_index == building->entry->index && building->room_count > 1) {
+    int room_index;
+    do {
         room_index = tools_rand_int(0, building->room_count);
-    }
+    } while (room_index == building->entry->index && building->room_count > 1);
 
-   ghost->room = &building->rooms[room_index];
+    ghost->room = &building->rooms[room_index];
 
-pthread_mutex_lock(&ghost->room->lock);
+    pthread_mutex_lock(&ghost->room->lock);
 
-ghost->room->has_ghost = true;
-record_event(&ghost->recorder, REC_INIT, ghost->room->index, ghost->type);
+    ghost->room->has_ghost = true;
+    record_event(&ghost->recorder, REC_INIT, ghost->room->index, ghost->type);
 
-pthread_mutex_unlock(&ghost->room->lock);
+    pthread_mutex_unlock(&ghost->room->lock);
 
-return C_OK;
+    return C_OK;
+}
 
 /*
     Takes one turn. If the ghost is out of turns, it exits and does nothing else.
@@ -52,17 +53,18 @@ void ghost_turn(struct Ghost* ghost)
 {
     // Dawn: leave the building. An exiting turn doesn't call record_end_turn().
     if (ghost->turns_left <= 0) {
-    pthread_mutex_lock(&ghost->room->lock);
+        pthread_mutex_lock(&ghost->room->lock);
 
-    ghost->room->has_ghost = false;
-    record_event(&ghost->recorder, REC_EXIT, ghost->room->index, 0);
+        ghost->room->has_ghost = false;
+        record_event(&ghost->recorder, REC_EXIT, ghost->room->index, 0);
 
-    pthread_mutex_unlock(&ghost->room->lock);
+        pthread_mutex_unlock(&ghost->room->lock);
 
-    ghost->room = NULL;
-    ghost->exited = true;
-    return;
-}
+        ghost->room = NULL;
+        ghost->exited = true;
+        return;
+    }
+
     ghost->turns_left--;
 
     int action = tools_rand_int(0, GHOST_ACTION_COUNT);
@@ -98,10 +100,11 @@ void ghost_haunt(struct Ghost* ghost)
 
     pthread_mutex_lock(&ghost->room->lock);
 
-ghost->room->evidence = ghost->room->evidence | chosen;
-record_event(&ghost->recorder, REC_HAUNT, ghost->room->index, chosen);
+    ghost->room->evidence = ghost->room->evidence | chosen;
+    record_event(&ghost->recorder, REC_HAUNT, ghost->room->index, chosen);
 
-pthread_mutex_unlock(&ghost->room->lock);
+    pthread_mutex_unlock(&ghost->room->lock);
+}
 
 /*
     Moves the ghost to a random connected room. If a hunter is in its room

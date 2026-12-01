@@ -6,6 +6,13 @@
 
 #include "defs.h"
 
+/* Destroys the locks of the first `count` rooms. */
+static void destroy_room_locks(struct Building* building, int count)
+{
+    for (int i = 0; i < count; i++)
+        pthread_mutex_destroy(&building->rooms[i].lock);
+}
+
 /*
     Loads a building from a .bldg file: the header, then one record per room,
     then connects the rooms using each record's connection bits.
@@ -30,25 +37,20 @@ int building_load(struct Building* building, const char* path)
     FILE* file = fopen(path, "rb");
     if (file == NULL) return C_ERR_IO;
 
-    // Read and check the header
+    // Read and check the header, then every room record, keeping each
+    // room's connection bits for later. Any failure closes the file once, below.
     struct BuildingHeader header;
-    if (fread(&header, sizeof(header), 1, file) != 1 ||
-        memcmp(header.magic, BLDG_MAGIC, BLDG_MAGIC_LEN) != 0 ||
-        header.room_count == 0 ||
-        header.room_count > BLDG_MAX_ROOMS ||
-        header.entry >= header.room_count) {
-        fclose(file);
-        return C_ERR_BAD_INPUT;
-    }
-
-    // Read every room record, keeping each room's connection bits for later
     uint32_t connection_bits[BLDG_MAX_ROOMS];
-    for (int i = 0; i < header.room_count; i++) {
+    bool valid = fread(&header, sizeof(header), 1, file) == 1 &&
+                 memcmp(header.magic, BLDG_MAGIC, BLDG_MAGIC_LEN) == 0 &&
+                 header.room_count != 0 &&
+                 header.room_count <= BLDG_MAX_ROOMS &&
+                 header.entry < header.room_count;
+
+    for (int i = 0; valid && i < header.room_count; i++) {
         struct RoomRecord record;
-        if (fread(&record, sizeof(record), 1, file) != 1) {
-            fclose(file);
-            return C_ERR_BAD_INPUT;
-        }
+        valid = fread(&record, sizeof(record), 1, file) == 1;
+        if (!valid) break;
 
         struct Room* room = &building->rooms[i];
         memcpy(room->name, record.name, NAME_LEN);
@@ -62,6 +64,7 @@ int building_load(struct Building* building, const char* path)
         connection_bits[i] = record.connections;
     }
     fclose(file);
+    if (!valid) return C_ERR_BAD_INPUT;
 
     // Connect the rooms: bit j of room i's mask means room i connects to room j
     for (int i = 0; i < header.room_count; i++) {
@@ -74,22 +77,18 @@ int building_load(struct Building* building, const char* path)
         }
     }
 
-   // Initialize the van
-int result = van_init(&building->van, header.devices);
-if (result != C_OK) {
-    return result;
-}
+    // Initialize the van
+    int result = van_init(&building->van, header.devices);
+    if (result != C_OK) return result;
 
-// Initialize each room's mutex
-for (int i = 0; i < header.room_count; i++) {
-    if (pthread_mutex_init(&building->rooms[i].lock, NULL) != 0) {
-        for (int j = 0; j < i; j++) {
-            pthread_mutex_destroy(&building->rooms[j].lock);
+    // Initialize each room's mutex
+    for (int i = 0; i < header.room_count; i++) {
+        if (pthread_mutex_init(&building->rooms[i].lock, NULL) != 0) {
+            destroy_room_locks(building, i);
+            van_destroy(&building->van);
+            return C_ERR_ALLOC;
         }
-        van_destroy(&building->van);
-        return C_ERR_ALLOC;
     }
-}
 
     building->room_count = header.room_count;
     building->entry = &building->rooms[header.entry];
@@ -129,10 +128,7 @@ void building_print(const struct Building* building)
 void building_cleanup(struct Building* building)
 {
     hunters_cleanup(building);
-
-    for (int i = 0; i < building->room_count; i++) {
-        pthread_mutex_destroy(&building->rooms[i].lock);
-    }
+    destroy_room_locks(building, building->room_count);
 
     if (building->entry != NULL) {
         van_destroy(&building->van);

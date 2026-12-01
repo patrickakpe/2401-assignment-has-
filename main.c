@@ -24,6 +24,15 @@ static void run_sequential(struct Building* building, struct Ghost* ghost)
     }
 }
 
+/* Starts one thread in slot *started and counts it; returns C_OK or C_ERR_ALLOC. */
+static int spawn(pthread_t* threads, int* started, void* (*fn)(void*), void* arg)
+{
+    if (pthread_create(&threads[*started], NULL, fn, arg) != 0)
+        return C_ERR_ALLOC;
+    (*started)++;
+    return C_OK;
+}
+
 /* Threaded drill: one thread for the ghost and one per hunter, all joined before returning. */
 static int run_threaded(struct Building* building, struct Ghost* ghost)
 {
@@ -32,18 +41,10 @@ static int run_threaded(struct Building* building, struct Ghost* ghost)
         return C_ERR_ALLOC;
 
     int started = 0;
-    int status = C_OK;
-    if (pthread_create(&threads[started], NULL, ghost_thread, ghost) == 0) /* PARTNER: ghost API */
-        started++;
-    else
-        status = C_ERR_ALLOC;
+    int status = spawn(threads, &started, ghost_thread, ghost); /* PARTNER: ghost API */
+    for (int i = 0; i < building->hunter_count && status == C_OK; i++)
+        status = spawn(threads, &started, hunter_thread, building->hunters[i]);
 
-    for (int i = 0; i < building->hunter_count && status == C_OK; i++) {
-        if (pthread_create(&threads[started], NULL, hunter_thread, building->hunters[i]) == 0)
-            started++;
-        else
-            status = C_ERR_ALLOC;
-    }
     for (int i = 0; i < started; i++)
         pthread_join(threads[i], NULL);
 

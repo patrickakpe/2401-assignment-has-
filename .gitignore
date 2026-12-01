@@ -1,6 +1,5 @@
 *.o
 hunt
-tester
 test_bldg
+tester
 rec-*.bin
-.DS_Store

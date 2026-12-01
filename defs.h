@@ -10,11 +10,14 @@
 
 /* ---- Constants ---- */
 
-#define NAME_LEN              24 // bytes in a room or hunter name in the .bldg and .crew files
-#define BLDG_MAGIC            "BLDG"
-#define BLDG_MAGIC_LEN        4
-#define HUNTERS_START_CAPACITY 4 // the hunter array starts this big and doubles when full
-#define GHOST_MAX_TURNS       200 // the ghost's turn budget: it leaves at dawn after this many turns
+#define NAME_LEN                 24  // bytes in a room or hunter name in the .bldg and .crew files
+#define HUNTER_NAME_LEN          NAME_LEN
+#define BLDG_MAGIC               "BLDG"
+#define BLDG_MAGIC_LEN           4
+#define GHOST_MAX_TURNS          200 // the ghost's turn budget: it leaves at dawn after this many turns
+#define HUNTER_MAX_TURNS         200
+#define HUNTER_GIVE_UP_TURNS     8   // searches in a row with no find before heading back
+#define HUNTER_INITIAL_CAPACITY  4   // the hunter array starts this big and doubles when full
 
 /* What the ghost does on a turn. GHOST_ACTION_COUNT is how many actions there are. */
 enum GhostAction { GHOST_IDLE, GHOST_HAUNT, GHOST_MOVE, GHOST_ACTION_COUNT };
@@ -37,7 +40,6 @@ struct RoomRecord {
 
 /* ---- Simulation structures ---- */
 
-
 struct Room {
     char         name[NAME_LEN + 1];                 // +1 so the name is always terminated
     int          index;                              // position in the .bldg file
@@ -57,7 +59,6 @@ struct Van {
     EvidenceByte    board;
 };
 
-
 struct Building {
     struct Room     rooms[BLDG_MAX_ROOMS]; // rooms in file order; only room_count are used
     int             room_count;
@@ -76,15 +77,6 @@ struct Ghost {
     struct Recorder recorder;   // its own recording, rec-g0.bin
 };
 
-/* ---- Building functions (building.c) ---- */
-
-/* Loads the rooms, connections and van from a .bldg file; returns C_OK, C_ERR_IO or C_ERR_BAD_INPUT. */
-#define ROOM_NAME_LEN           24 /* TODO partner: set from the worksheet's record layout */
-#define HUNTER_NAME_LEN         24 /* one name record in a .crew file */
-#define HUNTER_MAX_TURNS        200
-#define HUNTER_GIVE_UP_TURNS    8  /* searches in a row with no find before heading back */
-#define HUNTER_INITIAL_CAPACITY 4
-
 struct Hunter;
 
 /* One link in a hunter's trail of breadcrumbs (a linked-list stack of rooms). */
@@ -92,7 +84,6 @@ struct TrailNode {
     struct Room*      room;
     struct TrailNode* next;
 };
-
 
 struct Hunter {
     char              name[HUNTER_NAME_LEN];
@@ -111,16 +102,18 @@ struct Hunter {
     bool              done;
 };
 
+/* ---- Building functions (building.c) ---- */
 
-/* Required by test_bldg.c */
+/* Loads the rooms, connections and van from a .bldg file; returns C_OK, C_ERR_IO or C_ERR_BAD_INPUT.
+   Required by test_bldg.c */
 int  building_load(struct Building* building, const char* path);
 
 /* Prints the building: its room count, entry, and each room with its connections. */
 void building_print(const struct Building* building);
 
-/* Frees everything the building owns, including its hunters. */
+/* Frees everything the building owns, including its hunters.
+   Calls hunters_cleanup() and van_destroy(). */
 void building_cleanup(struct Building* building);
-void building_cleanup(struct Building* building); /* must call hunters_cleanup() and van_destroy() */
 
 /* ---- Room functions: PARTNER IMPLEMENTS (room.c). Each locks the room in Part B,
         changes it, and records, all in one critical section. ---- */
@@ -155,6 +148,8 @@ bool           hunter_is_done(const struct Hunter* hunter);              /* true
 void*          hunter_thread(void* arg);                                 /* Part B: arg is a struct Hunter* */
 void           results_print(const struct Building* building, enum GhostType actual); /* P4 */
 
+/* ---- Ghost (ghost.c) ---- */
+
 /* Picks the ghost's type and a random starting room other than the entry, and records REC_INIT; returns C_OK or C_ERR_IO. */
 int  ghost_place(struct Ghost* ghost, struct Building* building);
 
@@ -167,7 +162,8 @@ void ghost_haunt(struct Ghost* ghost);
 /* Moves the ghost to a random connected room, unless a hunter is in its room. */
 void ghost_move(struct Ghost* ghost);
 
-#endif
-bool ghost_is_done(const struct Ghost* ghost);
+bool  ghost_is_done(const struct Ghost* ghost);
 void* ghost_thread(void* arg);
-void ghost_cleanup(struct Ghost* ghost);
+void  ghost_cleanup(struct Ghost* ghost);
+
+#endif

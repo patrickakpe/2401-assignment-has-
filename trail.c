@@ -27,9 +27,7 @@ int trail_pop(struct TrailNode** top, struct Room** room)
 
 void trail_clear(struct TrailNode** top)
 {
-    while (*top != NULL) {
-        struct TrailNode* next = (*top)->next;
-        free(*top);
-        *top = next;
-    }
+    struct Room* discarded;
+    while (trail_pop(top, &discarded) == C_OK)
+        ;
 }

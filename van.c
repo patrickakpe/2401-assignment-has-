@@ -1,6 +1,13 @@
 /* van.c - the van: counting semaphores for devices and the locked case board. */
 #include "defs.h"
 
+/* Destroys the first `count` device semaphores. */
+static void destroy_devices(struct Van* van, int count)
+{
+    for (int i = 0; i < count; i++)
+        sem_destroy(&van->devices[i]);
+}
+
 int van_init(struct Van* van, const uint8_t counts[EVIDENCE_TYPE_COUNT])
 {
     van->board = EV_NONE;
@@ -8,8 +15,7 @@ int van_init(struct Van* van, const uint8_t counts[EVIDENCE_TYPE_COUNT])
         return C_ERR_ALLOC;
     for (int i = 0; i < EVIDENCE_TYPE_COUNT; i++) {
         if (sem_init(&van->devices[i], 0, counts[i]) != 0) {
-            while (--i >= 0)
-                sem_destroy(&van->devices[i]);
+            destroy_devices(van, i);
             pthread_mutex_destroy(&van->board_lock);
             return C_ERR_ALLOC;
         }
@@ -19,8 +25,7 @@ int van_init(struct Van* van, const uint8_t counts[EVIDENCE_TYPE_COUNT])
 
 void van_destroy(struct Van* van)
 {
-    for (int i = 0; i < EVIDENCE_TYPE_COUNT; i++)
-        sem_destroy(&van->devices[i]);
+    destroy_devices(van, EVIDENCE_TYPE_COUNT);
     pthread_mutex_destroy(&van->board_lock);
 }
 
