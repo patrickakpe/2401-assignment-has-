@@ -74,11 +74,22 @@ int building_load(struct Building* building, const char* path)
         }
     }
 
-    // Set up the van and park it at the entry
-    for (int i = 0; i < EVIDENCE_TYPE_COUNT; i++) {
-        building->van.devices[i] = header.devices[i];
+   // Initialize the van
+int result = van_init(&building->van, header.devices);
+if (result != C_OK) {
+    return result;
+}
+
+// Initialize each room's mutex
+for (int i = 0; i < header.room_count; i++) {
+    if (pthread_mutex_init(&building->rooms[i].lock, NULL) != 0) {
+        for (int j = 0; j < i; j++) {
+            pthread_mutex_destroy(&building->rooms[j].lock);
+        }
+        van_destroy(&building->van);
+        return C_ERR_ALLOC;
     }
-    building->van.case_board = EV_NONE;
+}
 
     building->room_count = header.room_count;
     building->entry = &building->rooms[header.entry];
@@ -117,102 +128,16 @@ void building_print(const struct Building* building)
 */
 void building_cleanup(struct Building* building)
 {
-    for (int i = 0; i < building->hunter_count; i++) {
-        free(building->hunters[i]);
-    }
-    free(building->hunters);
+    hunters_cleanup(building);
 
-    building->hunters = NULL;
-    building->hunter_count = 0;
-    building->hunter_capacity = 0;
-}
-
-/*
-    Loads every hunter from a .crew file, reading 24-byte names until the file runs out.
-    Hunters already loaded stay in the building if this fails; building_cleanup() frees them.
-
-    in/out building: the building that will own the hunters
-    in     path:     path to the .crew file
-    Returns:
-        - C_OK on success
-        - C_ERR_IO if the file can't be opened
-        - C_ERR_ALLOC if memory runs out
-*/
-int building_load_crew(struct Building* building, const char* path)
-{
-    FILE* file = fopen(path, "rb");
-    if (file == NULL) return C_ERR_IO;
-
-    char name[NAME_LEN + 1];
-    while (fread(name, NAME_LEN, 1, file) == 1) {
-        name[NAME_LEN] = '\0';
-
-        struct Hunter* hunter;
-        if (hunter_create(&hunter, name) != C_OK) {
-            fclose(file);
-            return C_ERR_ALLOC;
-        }
-        if (hunters_append(building, hunter) != C_OK) {
-            free(hunter);
-            fclose(file);
-            return C_ERR_ALLOC;
-        }
+    for (int i = 0; i < building->room_count; i++) {
+        pthread_mutex_destroy(&building->rooms[i].lock);
     }
 
-    fclose(file);
-    return C_OK;
-}
-
-/*
-    Allocates one hunter and gives it a name.
-
-    out hunter: set to the new hunter
-    in  name:   the hunter's name (at most NAME_LEN characters are kept)
-    Returns:
-        - C_OK on success
-        - C_ERR_ALLOC if memory runs out
-*/
-int hunter_create(struct Hunter** hunter, const char* name)
-{
-    struct Hunter* new_hunter = malloc(sizeof(struct Hunter));
-    if (new_hunter == NULL) return C_ERR_ALLOC;
-
-    strncpy(new_hunter->name, name, NAME_LEN);
-    new_hunter->name[NAME_LEN] = '\0';
-
-    *hunter = new_hunter;
-    return C_OK;
-}
-
-/*
-    Adds a hunter to the end of the building's hunter array. When the array is
-    full, it allocates one twice as big, copies the pointers over, and frees the old one.
-
-    in/out building: the building whose array grows
-    in     hunter:   the hunter to add; the building now owns it
-    Returns:
-        - C_OK on success
-        - C_ERR_ALLOC if memory runs out (the array is left unchanged)
-*/
-int hunters_append(struct Building* building, struct Hunter* hunter)
-{
-    if (building->hunter_count == building->hunter_capacity) {
-        int new_capacity = building->hunter_capacity * 2;
-        if (new_capacity == 0) new_capacity = HUNTERS_START_CAPACITY;
-
-        struct Hunter** new_array = malloc(new_capacity * sizeof(struct Hunter*));
-        if (new_array == NULL) return C_ERR_ALLOC;
-
-        for (int i = 0; i < building->hunter_count; i++) {
-            new_array[i] = building->hunters[i];
-        }
-        free(building->hunters);
-
-        building->hunters = new_array;
-        building->hunter_capacity = new_capacity;
+    if (building->entry != NULL) {
+        van_destroy(&building->van);
     }
 
-    building->hunters[building->hunter_count] = hunter;
-    building->hunter_count++;
-    return C_OK;
+    building->room_count = 0;
+    building->entry = NULL;
 }
