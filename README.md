@@ -1,52 +1,50 @@
 # Final Project: Simulating the Hunt
 
-TODO: Your name and student ID.
+**Name:** Austin Preston, 101381506
 
-Partner: TODO: your group partner's or your discussion partner's name and student ID, and which kind
-of partner they are. For a group submission, say what each of you worked on. Write "None" if you
-worked alone.
+**Partner:** Patrick Akpe, 101348605
 
-TODO: One or two sentences describing what this program does.
+A ghost-hunt simulator: hunters from a `.crew` file search a building from a `.bldg` file for a ghost's evidence, either sequentially or with one thread per entity, and the program prints how each hunter exited and whether the ghost was identified.
 
 ## Building and Running
 
-TODO: The commands that build, run, test, and clean up the program, and what you should expect to see.
+```bash
+make                                                      # build ./hunt
+./hunt data/tanglewood.bldg data/society.crew [--threaded] [--seed N] [--fear N] [--watch]
+make test-bldg                                            # PASS/FAIL per test building
+./tester data/tanglewood.bldg [--threaded]                # run right after ./hunt
+make clean
+```
+
+A run ends with each hunter's exit reason, what the case board identifies, and the actual ghost.
 
 ## Design
 
-TODO: Anything a reader wouldn't guess from the specification: what each of your files holds, and any
-choices that change how the drill plays out. If you hard-coded the building, say so here.
+- `building.c` loads/prints/frees the building, `room.c` has locked room operations, `ghost.c` the ghost, `hunter.c` the hunters, crew loading and results, `van.c` the device semaphores and case board, `trail.c` the hunter's room stack.
+- The building is loaded from the file, not hard-coded.
+- Sequential rounds: the ghost goes first, then hunters in crew order.
+- The ghost won't leave a room that has a hunter in it.
+- Hunters pick devices the case board lacks first, and head back after a find or 8 dry searches.
 
 ## Questions
 
 1. About how long did the project take you (in hours)?
-   TODO
+   About [40] hours.
+
 2. What did you find most difficult, frustrating, or confusing?
-   TODO
+   Merging the separate parts. The building, ghost, hunter and van code each worked on its own, but combining them in the integration step brought up mismatched headers, missing files in the Makefile, and functions that didn't line up. Getting the locking right was also confusing, especially keeping a room's hunter count, the ghost's presence and the recorded events consistent inside one lock. Chasing compile errors across several files was the most frustrating part.
+
 3. What did you find most interesting?
-   TODO
-
-## Design Questions
-
-Pick at least three of the open questions from the specification, or of your own. For each one, copy the
-question, then answer it in a few sentences: what you chose, and why.
-
-1. TODO
-2. TODO
-3. TODO
+   Seeing the threaded version run. Once each hunter and the ghost had its own thread, the simulation played out differently from run to run, and I could see how the semaphores shared the devices and how the per-room locks kept things consistent. I also liked how a bitmask in the building file turns into a graph of room pointers.
 
 ## Bonus Tasks
 
-TODO: Each bonus task you completed, with the commands to build and run it. Bonus tasks that aren't
-listed here aren't marked. Write "None" if you didn't attempt any.
+None
 
 ## Credits
 
-TODO: Every source you used, as described in the Assignment Handbook. For code reused from your own past
-assignments, say which assignment and which functions. Name your discussion partner, if you had one, and
-what you discussed. Write "None" if you did not use any.
+None
 
 ## Certification
 
-I/we did not use AI to generate any of the code for this project, and did not give any part of the
-specification or provided code to an AI system or post it online (yes/no): TODO
+I/we did not use AI to generate any of the code for this project, and did not give any part of the specification or provided code to an AI system or post it online (yes/no): yes
