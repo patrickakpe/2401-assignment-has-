@@ -1,8 +1,8 @@
 # Final Project: Simulating the Hunt
 
-**Name:** Patrick Akpe, 101348605
+**Name:** Austin Preston, 101381506
 
-**Partner:** Austin Preston, 101381506
+**Partner:** Patrick Akpe, 101348605
 ## Contributions
 
 - Patrick: Building system, ghost system, Git integration,
@@ -54,4 +54,3 @@ None
 ## Certification
 
 I/we did not use AI to generate any of the code for this project, and did not give any part of the specification or provided code to an AI system or post it online (yes/no): yes
-yes
